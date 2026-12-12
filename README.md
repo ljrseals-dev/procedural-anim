@@ -1,5 +1,9 @@
 # procedural-anim
 
+![viewport](docs/viewport.gif)
+
+*Rendered by the engine's own software renderer and GIF encoder (`examples/viewport.cpp`). No dependencies beyond the C++17 standard library.*
+
 Header-only C++17 toolkit for runtime procedural animation in games and cartoons. No dependencies. Engine-agnostic (swap `Vec3`/`Quat` for your engine's types).
 
 Core idea: **layering**. A keyframed or mocap base pose is corrected by cheap analytic or spring-based procedural offsets, in this order:
@@ -20,6 +24,35 @@ base pose -> pelvis offset -> leg IK (weighted by foot contact) -> foot tilt -> 
 | `chain.hpp` | `VerletChain` for tails, ropes, tentacles |
 | `cartoon.hpp` | `SquashStretch` (volume-preserving), `EaseInBack` (anticipation), `EaseOutBack` (overshoot), `AnimateOnTwos` |
 | `boids.hpp` | Flocking for crowds and swarms |
+
+## Engine layer (`include/eng/`)
+
+An Unreal-style runtime in pure C++17 that hosts the `pa::` modules as components.
+
+| Header | What it does |
+|---|---|
+| `core.hpp` | `World` > `Actor` > `Component`. Fixed-timestep `Step()`/`Tick(dt)` (spiral-of-death cap), tick groups (`PrePhysics`, `Physics`, `PostPhysics`), `BeginPlay`/`Tick`/`EndPlay`, safe spawn/destroy from inside `Tick` |
+| `components.hpp` | `BallComponent`, `TailComponent`, `FlockComponent`, `WalkerComponent` (gait + pelvis + leg IK on terrain), `LissajousMover`, `HudComponent` |
+| `canvas.hpp` | Software renderer: anti-aliased circles, ellipses, lines, triangles, clipped viewports, 3x5 bitmap font |
+| `gif.hpp` | Animated GIF89a encoder (LZW, fixed palette), no libraries |
+| `engine.hpp` | `RenderGif(world, views, settings, path)`: step, draw, encode |
+
+```cpp
+#include "eng/eng.hpp"
+using namespace eng;
+
+struct Spin : Component {                       // your own component
+    void Tick(float dt) override { GetOwner()->transform.position.x += dt; }
+};
+
+World world;
+Actor& a = world.Spawn("Ball", {0, 5, 0}, /*viewport=*/0);
+a.AddComponent<BallComponent>();
+a.AddComponent<Spin>();
+world.Tick(1.0f / 144.0f);                      // call every frame with real dt; runs whole 60 Hz steps
+```
+
+Run `pa_viewport` (or `g++ -std=c++17 -Iinclude examples/viewport.cpp -o v && ./v out.gif`) to render the demo above.
 
 ## Quick start
 
@@ -65,11 +98,14 @@ g++ -std=c++17 -Iinclude tests/test_edge.cpp -o e && ./e
 | `pa_cartoon_ball` | Bouncing ball: stretch in flight, squash on impact, posed on twos |
 | `pa_tail_chain` | Verlet tail following a swaying hip |
 | `pa_flock` | 40 boids converging; prints centroid, spread, speed |
+| `pa_viewport` | Full engine demo: 4 actors in a 2x2 viewport, rendered to `viewport.gif` |
 
 ## Tests (`tests/`)
 
 - `test_main.cpp`: core behavior (quaternions, IK, foot solve, springs, cartoon helpers, chain, boids).
 - `test_edge.cpp`: invariants and degenerate input: 500 random IK targets and poles (no NaN, bone lengths preserved), no-hit and upside-down ground normals, pelvis clamps, spring stability at huge `dt`, seeded noise determinism, negative time on twos, empty/single-boid flocks.
+
+- `test_engine.cpp`: lifecycle order, tick-group order, deferred spawn/destroy, fixed-timestep determinism and the sub-step cap, canvas clipping and coverage, GIF structure and quantization bound, and component invariants (ball stays in bounds, tail keeps segment lengths, flock stays boxed, walker keeps bone lengths with planted soles on the terrain).
 
 Examples are also registered as CTest smoke tests.
 
@@ -82,6 +118,6 @@ Examples are also registered as CTest smoke tests.
 
 ## Roadmap
 
-FABRIK/CCD for long chains, look-at/aim IK, foot locking with stride warping, 2D skeleton (cutout) support, smear frames.
+Hot-reload scene files, 3D camera and mesh skinning, FABRIK/CCD for long chains, look-at/aim IK, foot locking with stride warping, 2D skeleton (cutout) support, smear frames.
 
 MIT licensed.
