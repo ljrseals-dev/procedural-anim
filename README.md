@@ -48,8 +48,30 @@ float t = AnimateOnTwos(time);                         // 12 poses/sec at 24 fps
 
 ```
 cmake -S . -B build && cmake --build build && ctest --test-dir build --output-on-failure
-./build/pa_demo
 ```
+
+No CMake? Everything is header-only:
+
+```
+g++ -std=c++17 -Iinclude tests/test_main.cpp -o t && ./t
+g++ -std=c++17 -Iinclude tests/test_edge.cpp -o e && ./e
+```
+
+## Examples (`examples/`)
+
+| Binary | Shows |
+|---|---|
+| `pa_demo` | Foot IK on a 20 degree ramp with pelvis smoothing, plus cartoon and breathing samples |
+| `pa_cartoon_ball` | Bouncing ball: stretch in flight, squash on impact, posed on twos |
+| `pa_tail_chain` | Verlet tail following a swaying hip |
+| `pa_flock` | 40 boids converging; prints centroid, spread, speed |
+
+## Tests (`tests/`)
+
+- `test_main.cpp`: core behavior (quaternions, IK, foot solve, springs, cartoon helpers, chain, boids).
+- `test_edge.cpp`: invariants and degenerate input: 500 random IK targets and poles (no NaN, bone lengths preserved), no-hit and upside-down ground normals, pelvis clamps, spring stability at huge `dt`, seeded noise determinism, negative time on twos, empty/single-boid flocks.
+
+Examples are also registered as CTest smoke tests.
 
 ## Design notes
 
